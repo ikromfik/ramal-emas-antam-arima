@@ -9,6 +9,10 @@ from statsmodels.tsa.stattools import adfuller
 
 warnings.filterwarnings("ignore")
 
+# Kompatibilitas frekuensi akhir bulan lintas versi Pandas ('ME' pada Pandas >= 2.2, 'M' pada versi lama)
+_pd_ver = tuple(int(x) for x in pd.__version__.split(".")[:2])
+MONTH_END_FREQ = "ME" if _pd_ver >= (2, 2) else "M"
+
 st.set_page_config(
     page_title="Peramalan Harga Emas Antam",
     page_icon="🪙",
@@ -121,7 +125,7 @@ def prepare_series(raw_df: pd.DataFrame, last_5y: bool, mode: str, agg_opt: str)
     if mode == "Bulanan":
         monthly_grp = (
             daily_df.set_index("Date")["Price"]
-            .resample("M")
+            .resample(MONTH_END_FREQ)
             .agg(["last", "mean", "count"])
             .dropna()
             .reset_index()
@@ -221,7 +225,7 @@ with st.container(border=True):
             index=0,
         )
 
-# Opsi lanjutan tersimpan rapi di sidebar (tertutup secara default agar layar bersih)
+# Opsi lanjutan tersimpan rapi di sidebar (tertutup secara default)
 st.sidebar.header("Parameter Lanjutan")
 train_ratio = st.sidebar.slider("Rasio Data Latih (%)", 60, 90, 80, 5) / 100.0
 auto_order = st.sidebar.checkbox("Seleksi Orde Otomatis (Min. AIC)", value=True)
@@ -286,7 +290,11 @@ fc_mean = np.asarray(fc_obj.predicted_mean, dtype=float)
 fc_ci = np.asarray(fc_obj.conf_int(alpha=0.05), dtype=float)
 
 if freq_mode == "Bulanan":
-    future_dates = pd.date_range(start=meta["end_date"] + pd.DateOffset(months=1), periods=int(forecast_horizon), freq="M")
+    future_dates = pd.date_range(
+        start=meta["end_date"] + pd.DateOffset(months=1),
+        periods=int(forecast_horizon),
+        freq=MONTH_END_FREQ,
+    )
     future_labels = future_dates.strftime("%Y-%m")
 else:
     future_dates = pd.bdate_range(start=meta["end_date"] + pd.Timedelta(days=1), periods=int(forecast_horizon))
